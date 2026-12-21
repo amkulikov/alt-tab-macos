@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO="${ALTTAB_REPO:-amkulikov/alt-tab-macos}"
 ZIP_URL="${ALTTAB_ZIP_URL:-https://github.com/${REPO}/releases/latest/download/AltTab.zip}"
-CERT_NAME="AltTab Local"
+CERT_NAME="${LOCAL_CODESIGN_CERT:-Personal macOS Local}"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 APP_DST="/Applications/AltTab.app"
 
