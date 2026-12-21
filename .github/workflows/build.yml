@@ -6,6 +6,9 @@ on:
       - personal
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: xcode-27
@@ -52,12 +55,27 @@ jobs:
         run: |
           APP_PATH="DerivedData/Build/Products/Release/AltTab.app"
           file "$APP_PATH/Contents/MacOS/AltTab"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "AltTab-${VERSION}.zip"
-          ls -lh "AltTab-${VERSION}.zip"
+          plutil -p "$APP_PATH/Contents/Info.plist" | grep -E 'CFBundle.*Version'
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "AltTab.zip"
+          ls -lh "AltTab.zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: AltTab-personal
-          path: AltTab-*.zip
+          path: AltTab.zip
           retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}-personal"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "AltTab.zip" --clobber
+          else
+            gh release create "$TAG" "AltTab.zip" \
+              --target personal \
+              --title "AltTab ${VERSION} (Personal)" \
+              --notes "Offline personal build of AltTab ${VERSION} from branch \`personal\` (no telemetry, no Sparkle auto-updates, no license checks)."
+          fi
