@@ -1,0 +1,59 @@
+name: Build Personal Release
+
+on:
+  push:
+    branches:
+      - personal
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_27.1.app/Contents/Developer ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          fi
+          xcodebuild -version
+
+      - name: Configure local.xcconfig
+        run: |
+          VERSION=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo "11.12.0")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cat > config/local.xcconfig <<EOF
+          CURRENT_PROJECT_VERSION = $VERSION
+          APPCENTER_SECRET =
+          DOMAIN = localhost.invalid
+          API_DOMAIN = localhost.invalid
+          CODE_SIGN_IDENTITY = -
+          OTHER_CODE_SIGN_FLAGS = --timestamp=none --deep
+          EOF
+          cat config/local.xcconfig
+
+      - name: Build Release
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project alt-tab-macos.xcodeproj \
+            -scheme Release \
+            -derivedDataPath DerivedData \
+            build | scripts/xcbeautify
+
+      - name: Package AltTab.app
+        run: |
+          APP_PATH="DerivedData/Build/Products/Release/AltTab.app"
+          file "$APP_PATH/Contents/MacOS/AltTab"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "AltTab-${VERSION}.zip"
+          ls -lh "AltTab-${VERSION}.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AltTab-personal
+          path: AltTab-*.zip
+          retention-days: 30

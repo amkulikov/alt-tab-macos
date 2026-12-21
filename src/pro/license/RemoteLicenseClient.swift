@@ -114,35 +114,7 @@ struct RemoteLicenseClient: LicenseAPI {
     }
 
     private func post<T: Decodable>(_ endpoint: String, body: [String: Any], completion: @escaping (Result<T, Error>) -> Void) {
-        var request = URLRequest(url: URL(string: "\(baseUrl)/\(endpoint)")!)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.addValue("application/json", forHTTPHeaderField: "Accept")
-        var body = body
-        if endpoint == "activate" || endpoint == "validate", let name = machineName() {
-            let trimmed = name.components(separatedBy: .controlCharacters).joined().trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { body["machine_name"] = String(trimmed.unicodeScalars.prefix(64)) }
-        }
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        session.dataTask(with: request) { data, response, error in
-            if let error { completion(.failure(error)); return }
-            guard let data else { completion(.failure(LicenseAPIError.noData)); return }
-            do {
-                let decoded = try JSONDecoder().decode(T.self, from: data)
-                completion(.success(decoded))
-            } catch {
-                let bodyString = String(data: data, encoding: .utf8) ?? "<non-UTF8 data, \(data.count) bytes>"
-                let statusCode = (response as? HTTPURLResponse)?.statusCode
-                Logger.error { "alt-tab-backend \(endpoint) failed: decodingError=\(error), statusCode=\(statusCode.map(String.init) ?? "nil"), body=\(bodyString)" }
-                let debugInfo = "statusCode=\(statusCode.map(String.init) ?? "nil"), body=\(bodyString)"
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let errorMessage = json["error"] as? String {
-                    completion(.failure(LicenseAPIError.apiError(errorMessage)))
-                } else {
-                    completion(.failure(LicenseAPIError.invalidResponse(debugInfo: debugInfo)))
-                }
-            }
-        }.resume()
+        completion(.failure(LicenseAPIError.activationRejected("offline")))
     }
 
     // MARK: - Response DTOs

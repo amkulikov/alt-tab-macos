@@ -31,28 +31,9 @@ struct UsageStats {
     static var qaPinned: [String: [Int]]?
     #endif
 
-    static func recordTrigger(_ shortcutIndex: Int) {
-        let timestamp = Int(Date().timeIntervalSince1970)
-        if case .trial = LicenseManager.shared.state, !LicenseManager.shared.isMocked {
-            DispatchQueue.main.async { rememberTrialShortcut(shortcutIndex) }
-        }
-        record("triggers", at: timestamp)
-        if shortcutIndex > 0 && shortcutIndex < Preferences.maxShortcutCount {
-            record("triggersExtraShortcuts", at: timestamp)
-            SearchDiscoveryHint.shared.extraShortcutWasUsed()
-        }
-        let style = Preferences.effectiveAppearanceStyle(shortcutIndex)
-        if style == .appIcons { record("triggersAppIcons", at: timestamp) }
-        if style == .titles { record("triggersTitles", at: timestamp) }
-        if Preferences.effectiveAppearanceSize(shortcutIndex) == .auto { record("triggersAutoSize", at: timestamp) }
-    }
+    static func recordTrigger(_ shortcutIndex: Int) {}
 
-    static func recordSearchIfFirst() {
-        guard !searchRecordedThisSession else { return }
-        searchRecordedThisSession = true
-        SearchDiscoveryHint.shared.searchWasUsed()
-        record("searches")
-    }
+    static func recordSearchIfFirst() {}
 
     /// Read once off-main; malformed stored data remains unknown instead of advertising unused Search.
     static func loadPreviousSearch(_ completion: @escaping (Bool?) -> Void) {
@@ -110,17 +91,7 @@ struct UsageStats {
         writeQueue.sync { flushOnQueue() }
     }
 
-    private static func record(_ key: String, at timestamp: Int = Int(Date().timeIntervalSince1970)) {
-        writeQueue.async {
-            ensureLoadedOnQueue(key)
-            // `subscript(_:default:)` mutates in place; appending with array concatenation would copy the
-            // whole year of timestamps on every summon.
-            cache[key, default: []].append(timestamp)
-            knownHistory.insert(key)
-            dirty.insert(key)
-            scheduleFlushOnQueue()
-        }
-    }
+    private static func record(_ key: String, at timestamp: Int = Int(Date().timeIntervalSince1970)) {}
 
     private static func getTimestamps(_ key: String) -> [Int] {
         writeQueue.sync { loadOnQueue(key) }

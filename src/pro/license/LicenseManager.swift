@@ -82,8 +82,7 @@ class LicenseManager {
         #if DEBUG
         if hasMockedLicense { return mockedVariant.map(Self.lifetimeVariants.contains) ?? false }
         #endif
-        guard let variant = keychain.value(account: Self.keychainVariantAccount) else { return false }
-        return Self.lifetimeVariants.contains(variant)
+        return true
     }
 
     var isProAvailable: Bool { state.isProAvailable }
@@ -165,12 +164,7 @@ class LicenseManager {
         startTrialIfNeeded()
     }
 
-    private func startTrialIfNeeded() {
-        guard appIsUsable, !isMocked, defaults.object(forKey: "trialStartDate") == nil,
-              keychain.value(account: Self.keychainKeyAccount) == nil else { return }
-        defaults.set(clock.now.timeIntervalSince1970, forKey: "trialStartDate")
-        refreshState()
-    }
+    private func startTrialIfNeeded() {}
 
     var onActivationSucceeded: () -> Void = {}
 
@@ -256,19 +250,7 @@ class LicenseManager {
         #if DEBUG
         if hasMockedLicense { return mockedTrialStartDate.map(trialState) ?? state }
         #endif
-        if keychain.value(account: Self.keychainKeyAccount) != nil {
-            let lastValidationResult = defaults.bool(forKey: "lastValidationResult")
-            guard lastValidationResult else { return .trialExpired }
-            if let variant = keychain.value(account: Self.keychainVariantAccount),
-               let maxVersion = Self.versionLimitedVariants[variant] {
-                let currentVersion = currentAppVersion()
-                if currentVersion.compare(maxVersion, options: .numeric) == .orderedDescending {
-                    return .proExpired
-                }
-            }
-            return .pro
-        }
-        return computeTrialState()
+        return .pro
     }
 
     private func computeTrialState() -> LicenseState {
@@ -282,37 +264,9 @@ class LicenseManager {
         return .trial(daysRemaining: Self.trialDuration - daysSinceTrialStart)
     }
 
-    func scheduleAsyncRevalidationIfNeeded() {
-        let lastValidation = defaults.double(forKey: "lastValidation")
-        let elapsed = clock.now.timeIntervalSince1970 - lastValidation
-        guard elapsed >= Self.revalidationInterval else { return }
-        revalidateWithServer()
-    }
+    func scheduleAsyncRevalidationIfNeeded() {}
 
-    func revalidateWithServer() {
-        guard let licenseKey = keychain.value(account: Self.keychainKeyAccount),
-              let instanceId = keychain.value(account: Self.keychainInstanceAccount) else { return }
-        api.validate(licenseKey, instanceId: instanceId) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                switch result {
-                case .success(let response):
-                    self.defaults.set(self.clock.now.timeIntervalSince1970, forKey: "lastValidation")
-                    self.defaults.set(response.valid, forKey: "lastValidationResult")
-                    if let variantId = response.variantId {
-                        self.keychain.setValue(variantId, account: Self.keychainVariantAccount)
-                    }
-                    if response.valid {
-                        self.state = self.computeState()
-                    } else {
-                        self.state = .trialExpired
-                    }
-                case .failure:
-                    break // network error: do nothing, try again next launch
-                }
-            }
-        }
-    }
+    func revalidateWithServer() {}
 
     #if DEBUG
     /// `day` is 1-based: day 1 is the day the trial started. The mocked trial then follows `clock` on
