@@ -23,7 +23,11 @@ jobs:
 
       - name: Configure local.xcconfig
         run: |
-          VERSION=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo "11.12.0")
+          VERSION=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)
+          if [ -z "$VERSION" ]; then
+            VERSION=$(git log -1 --format=%s --grep='^chore(release): ' | sed -E 's/^chore\(release\): ([0-9.]+).*/\1/' || true)
+          fi
+          VERSION="${VERSION:-11.12.0}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           cat > config/local.xcconfig <<EOF
           CURRENT_PROJECT_VERSION = $VERSION
